@@ -1,0 +1,25 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code project settings (local only)
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Data: large/raw imagery and personal photos are not published.
+# See Data/README.md for how to obtain each dataset.
+Data/*
+!Data/README.md
+
+# Original Farsi assignment briefs (course material, not redistributed).
+*.docx
+
+# Editor
+.vscode/
+.idea/
