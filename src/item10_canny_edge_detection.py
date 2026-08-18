@@ -1,8 +1,21 @@
 """Item 10: Canny edge detection, implemented from scratch.
 
-Gaussian smoothing, Sobel gradients, non-maximum suppression, and
-double-thresholding with hysteresis edge-linking are all done manually
-(no cv2.Canny or other cv2 edge-detection call).
+Reproduces the canonical Canny (1986) pipeline stage by stage:
+
+    1. Gaussian smoothing, to suppress noise before differentiation.
+    2. Sobel gradients, giving per-pixel edge strength and direction.
+    3. Non-maximum suppression, thinning wide gradient ridges down to
+       single-pixel-wide edges by keeping only local maxima along the
+       gradient direction.
+    4. Double thresholding + hysteresis edge-linking, which is what
+       distinguishes Canny from a simple thresholded-gradient
+       detector: pixels are classified as strong/weak/background by
+       two thresholds, and weak pixels are only kept if they connect
+       (via a chain of other weak pixels) back to a strong one --
+       recovering broken edges from strong-response segments without
+       letting isolated noise-driven weak responses through.
+
+No cv2.Canny or other cv2 edge-detection call is used at any stage.
 """
 
 import numpy as np
@@ -13,6 +26,15 @@ from common.paths import data_path
 
 
 def gaussian_kernel(size, sigma):
+    """Build a size x size Gaussian smoothing kernel.
+
+    Args:
+        size: Kernel side length (should be odd).
+        sigma: Gaussian standard deviation, in pixels.
+
+    Returns:
+        A normalized (sums to 1) 2D array.
+    """
     ax = np.linspace(-(size // 2), size // 2, size)
     xx, yy = np.meshgrid(ax, ax)
     kernel = np.exp(-(xx**2 + yy**2) / (2.0 * sigma**2))
@@ -20,7 +42,15 @@ def gaussian_kernel(size, sigma):
 
 
 def apply_kernel(img, kernel):
-    """Manual convolution with edge-replicated padding."""
+    """Manual 2D convolution with edge-replicated padding.
+
+    Args:
+        img: 2D input array.
+        kernel: 2D convolution kernel.
+
+    Returns:
+        A float array the same shape as ``img``.
+    """
     kh, kw = kernel.shape
     pad_h, pad_w = kh // 2, kw // 2
     padded_img = np.pad(img, ((pad_h, pad_h), (pad_w, pad_w)), mode="edge")
@@ -36,10 +66,24 @@ def apply_kernel(img, kernel):
 def non_maximum_suppression(mag, ang):
     """Thin edges to 1px along the gradient direction.
 
+    Each pixel's gradient direction is snapped to one of 4 discrete
+    orientations (0, 45, 90, 135 degrees), selecting the pair of
+    neighbors that lie along that direction; a pixel survives only if
+    its gradient magnitude is >= both neighbors' (otherwise it's part
+    of a wider ridge and gets suppressed to 0, leaving only the
+    ridge's true peak).
+
     Mutates and reads `mag` in place (rather than comparing against a
     frozen copy) to match the original script's behavior exactly: a
     pixel's neighbor may itself have already been zeroed earlier in
     this same scan, which affects later comparisons.
+
+    Args:
+        mag: Gradient magnitude array (mutated and returned).
+        ang: Gradient direction array, in degrees, same shape as ``mag``.
+
+    Returns:
+        ``mag``, thinned in place.
     """
     height, width = mag.shape
 
@@ -74,7 +118,17 @@ def non_maximum_suppression(mag, ang):
 
 
 def double_threshold(mag, weak_th, strong_th):
-    """Classify each pixel as background (0), weak (1), or strong (2)."""
+    """Classify each (already non-max-suppressed) pixel as background (0), weak (1), or strong (2).
+
+    Args:
+        mag: Suppressed gradient magnitude array.
+        weak_th: Minimum magnitude to be considered an edge at all.
+        strong_th: Minimum magnitude to be considered an edge on its
+            own merits, without needing hysteresis support.
+
+    Returns:
+        A same-shape uint8 array of {0, 1, 2} classifications.
+    """
     edge_class = np.zeros(mag.shape, dtype=np.uint8)
     edge_class[mag >= strong_th] = 2
     edge_class[(mag >= weak_th) & (mag < strong_th)] = 1
@@ -82,8 +136,27 @@ def double_threshold(mag, weak_th, strong_th):
 
 
 def hysteresis(edge_class):
-    """Keep strong edges, plus weak edges 8-connected to a strong edge
-    (the edge-linking step double-thresholding alone doesn't provide)."""
+    """Keep strong edges, plus weak edges 8-connected to a strong edge.
+
+    This is the edge-linking step that double-thresholding alone
+    doesn't provide, and its absence was a real bug in an earlier
+    version of this script (the classification was computed but never
+    actually applied to the returned edge map -- see the project
+    README's Engineering Notes). Implemented as an iterative
+    flood-fill (explicit stack, not recursion, to avoid Python's
+    recursion-depth limit on large images): start from every strong
+    pixel, then repeatedly pull neighbors that are at least weak and
+    haven't been visited yet, marking each one as a kept edge.
+
+    Args:
+        edge_class: {0, 1, 2} classification array from
+            :func:`double_threshold`.
+
+    Returns:
+        A binary (0/255) edge map: strong pixels plus every weak pixel
+        reachable from a strong pixel through a chain of weak/strong
+        neighbors.
+    """
     height, width = edge_class.shape
     result = np.zeros((height, width), dtype=np.uint8)
     visited = np.zeros((height, width), dtype=bool)
@@ -107,6 +180,19 @@ def hysteresis(edge_class):
 
 
 def canny_edge_detector(img, weak_th=None, strong_th=None):
+    """Run the full Canny pipeline: grayscale -> smooth -> gradients -> NMS -> hysteresis.
+
+    Args:
+        img: Input BGR image.
+        weak_th: Lower hysteresis threshold; defaults to 10% of the
+            image's peak gradient magnitude if not given.
+        strong_th: Upper hysteresis threshold; defaults to 50% of the
+            image's peak gradient magnitude if not given.
+
+    Returns:
+        A binary (0/255) edge map, the same size as the grayscale
+        input.
+    """
     img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
     g_kernel = gaussian_kernel(5, 1.4)
@@ -132,6 +218,7 @@ def canny_edge_detector(img, weak_th=None, strong_th=None):
 
 
 def main():
+    """Run Canny edge detection on the sample photo and display before/after."""
     img = cv2.imread(str(data_path("IMG_5879.JPG")))
     canny_edges = canny_edge_detector(img)
 

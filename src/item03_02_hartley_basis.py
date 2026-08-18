@@ -1,11 +1,30 @@
-"""Item 3.2: 2D Hartley basis functions for an N x N grid (N=8)."""
+"""Item 3.2: 2D Hartley basis functions for an N x N grid (N=8).
+
+The Discrete Hartley Transform is a real-valued alternative to the
+DFT built from the "cas" (cosine-and-sine) kernel:
+
+    cas(theta) = cos(theta) + sin(theta)
+
+Unlike the complex Fourier basis, every Hartley basis image is purely
+real, and the transform is its own (self-)inverse up to scaling. The
+separable 2D basis image for frequency pair (u, v) is:
+
+    B_uv(x, y) = (1/N^2) * cas(2*pi*u*x/N) * cas(2*pi*v*y/N)
+"""
 
 import numpy as np
 import matplotlib.pyplot as plt
 
 
 def generate_2d_hartley_basis(grid_size):
-    """Generate the N*N 2D Hartley ("cas") basis images for an N x N grid."""
+    """Generate the N^2 2D Hartley ("cas") basis images for an N x N grid.
+
+    Args:
+        grid_size: Grid size N.
+
+    Returns:
+        A list of N^2 2D arrays, ordered row-major by (v_freq, u_freq).
+    """
     spatial_indices = np.arange(grid_size)
     x_coords, y_coords = np.meshgrid(spatial_indices, spatial_indices)
 
@@ -23,6 +42,11 @@ def generate_2d_hartley_basis(grid_size):
 
 
 def visualize_hartley_basis(grid_size):
+    """Render the full N x N grid of Hartley basis images as subplots.
+
+    Args:
+        grid_size: Grid size N; produces an N x N array of subplots.
+    """
     basis_images = generate_2d_hartley_basis(grid_size)
 
     fig, axes = plt.subplots(grid_size, grid_size, figsize=(12, 12), tight_layout=True)

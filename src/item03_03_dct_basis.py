@@ -1,15 +1,35 @@
-"""Item 3.3: 2D Discrete Cosine Transform (DCT-II) basis functions for an N x N grid (N=8)."""
+"""Item 3.3: 2D Discrete Cosine Transform (DCT-II) basis functions for an N x N grid (N=8).
+
+The DCT-II is the transform behind most lossy image/video codecs
+(JPEG's 8x8 blocks use exactly this N=8 basis) because it concentrates
+a natural image's energy into a small number of low-frequency
+coefficients. The separable 2D basis image for frequency pair (u, v) is:
+
+    B_uv(x, y) = alpha(u) * alpha(v)
+                 * cos((2x+1)*u*pi / (2N)) * cos((2y+1)*v*pi / (2N))
+
+where the normalization ``alpha(k) = sqrt(1/N)`` for k=0 and
+``sqrt(2/N)`` otherwise makes the full basis set orthonormal.
+"""
 
 import numpy as np
 import matplotlib.pyplot as plt
 
 
 def generate_2d_dct_basis(grid_size):
-    """Generate the N*N 2D DCT-II basis images for an N x N grid."""
+    """Generate the N^2 2D DCT-II basis images for an N x N grid.
+
+    Args:
+        grid_size: Grid size N.
+
+    Returns:
+        A list of N^2 2D arrays, ordered row-major by (v_freq, u_freq).
+    """
     spatial_indices = np.arange(grid_size)
     x_coords, y_coords = np.meshgrid(spatial_indices, spatial_indices)
 
     def alpha(k):
+        """DCT-II orthonormality scaling factor."""
         return np.sqrt(1.0 / grid_size) if k == 0 else np.sqrt(2.0 / grid_size)
 
     basis_images = []
@@ -24,6 +44,11 @@ def generate_2d_dct_basis(grid_size):
 
 
 def visualize_dct_basis(grid_size):
+    """Render the full N x N grid of DCT basis images as subplots.
+
+    Args:
+        grid_size: Grid size N; produces an N x N array of subplots.
+    """
     basis_images = generate_2d_dct_basis(grid_size)
 
     fig, axes = plt.subplots(grid_size, grid_size, figsize=(12, 12), tight_layout=True)

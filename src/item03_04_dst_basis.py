@@ -1,15 +1,35 @@
-"""Item 3.4: 2D Discrete Sine Transform (DST-I) basis functions for an N x N grid (N=8)."""
+"""Item 3.4: 2D Discrete Sine Transform (DST-I) basis functions for an N x N grid (N=8).
+
+Where the DCT uses cosines (naturally suited to even/symmetric
+boundary conditions), the DST uses sines, which vanish at the
+boundaries -- making it the natural transform for signals implicitly
+assumed to be zero just outside the sample window. The separable 2D
+basis image for frequency pair (u, v) is:
+
+    B_uv(x, y) = beta(u) * beta(v)
+                 * sin((x+1)*(u+1)*pi / (N+1)) * sin((y+1)*(v+1)*pi / (N+1))
+
+with the constant normalization ``beta(k) = sqrt(2 / (N+1))``.
+"""
 
 import numpy as np
 import matplotlib.pyplot as plt
 
 
 def generate_2d_dst_basis(grid_size):
-    """Generate the N*N 2D DST-I basis images for an N x N grid."""
+    """Generate the N^2 2D DST-I basis images for an N x N grid.
+
+    Args:
+        grid_size: Grid size N.
+
+    Returns:
+        A list of N^2 2D arrays, ordered row-major by (v_freq, u_freq).
+    """
     spatial_indices = np.arange(grid_size)
     x_coords, y_coords = np.meshgrid(spatial_indices, spatial_indices)
 
     def beta(_k):
+        """DST-I orthonormality scaling factor (constant across k for DST-I)."""
         return np.sqrt(2.0 / (grid_size + 1))
 
     basis_images = []
@@ -24,6 +44,11 @@ def generate_2d_dst_basis(grid_size):
 
 
 def visualize_dst_basis(grid_size):
+    """Render the full N x N grid of DST basis images as subplots.
+
+    Args:
+        grid_size: Grid size N; produces an N x N array of subplots.
+    """
     basis_images = generate_2d_dst_basis(grid_size)
 
     fig, axes = plt.subplots(grid_size, grid_size, figsize=(12, 12), tight_layout=True)

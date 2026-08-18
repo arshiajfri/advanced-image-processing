@@ -86,12 +86,21 @@ def probabilistic_hough_transform(edges, rho_resolution=1, theta_resolution=np.d
 
 
 def main(scale_factor=0.1):
-    """The manual accumulator loop below is O(edge_pixels * num_angles) in
+    """Detect and draw probabilistic-Hough line segments in the SPOT image.
+
+    The manual accumulator loop below is O(edge_pixels * num_angles) in
     pure Python. Imag_03_Spot.jpg is 6000x6000 with ~4M Canny edge pixels,
     which makes that loop impractically slow at full resolution (hours).
     Downscaling first (same trick item05_01_hough_lines.py uses for the
     standard Hough transform) keeps this runnable in reasonable time while
-    still exercising the manual implementation end to end."""
+    still exercising the manual implementation end to end.
+
+    Args:
+        scale_factor: Fraction the source image is resized by before
+            edge detection. Measured timings: 0.25 -> exceeded 180s,
+            0.1 (the default) -> ~30s. Increase for more spatial
+            detail at the cost of runtime.
+    """
     image = cv2.imread(str(data_path("Imag_03_Spot.jpg")), cv2.IMREAD_GRAYSCALE)
     if image is None:
         print("Error: Unable to load image.")

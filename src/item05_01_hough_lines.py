@@ -1,8 +1,19 @@
-"""Item 5: Hough transform for straight-line detection in the SPOT image.
+"""Item 5: (Standard) Hough transform for straight-line detection in the SPOT image.
 
 Edges come from cv2.Canny (edge detection isn't the target of this
 item), but the Hough accumulator, voting, and line extraction are
 implemented manually rather than via cv2.HoughLines.
+
+The Hough transform detects lines by exploiting the fact that a line
+in image space corresponds to a single point in "Hough space": every
+edge pixel (x, y) votes for every (rho, theta) pair satisfying the
+line's normal-form equation
+
+    rho = x*cos(theta) + y*sin(theta)
+
+so a genuine straight line of edge pixels produces many votes
+converging on the same (rho, theta) cell, which stands out as a peak
+in the accumulator array.
 """
 
 import cv2
@@ -13,13 +24,38 @@ from common.paths import data_path
 
 
 def detect_edges(image, scale_factor=0.5, low_threshold=50, high_threshold=200):
+    """Downscale, grayscale, and Canny-edge an image (preprocessing, not the item under study).
+
+    Args:
+        image: Source BGR image.
+        scale_factor: Downscaling factor applied before edge detection,
+            both to speed up the O(edges x angles) voting loop below
+            and to reduce spurious high-frequency edges.
+        low_threshold, high_threshold: cv2.Canny hysteresis thresholds.
+
+    Returns:
+        A binary edge map at the downscaled resolution.
+    """
     small_image = cv2.resize(image, None, fx=scale_factor, fy=scale_factor)
     grayscale_image = cv2.cvtColor(small_image, cv2.COLOR_BGR2GRAY)
     return cv2.Canny(grayscale_image, low_threshold, high_threshold)
 
 
 def hough_transform(edges_detected, angle_resolution=1):
-    """Manual Hough accumulator: votes for (rho, theta) line parameters."""
+    """Build the Hough accumulator: every edge pixel votes for every (rho, theta) it's consistent with.
+
+    Args:
+        edges_detected: Binary edge map (nonzero == edge pixel).
+        angle_resolution: Angular step, in degrees, between the theta
+            bins swept from 0 to 180 degrees.
+
+    Returns:
+        A 3-tuple ``(hough_accumulator, angle_range, diagonal_length)``:
+        the 2D vote-count array (rho bins x theta bins), the array of
+        theta values (radians) each column corresponds to, and the
+        image diagonal length used to offset rho into a non-negative
+        array index.
+    """
     height, width = edges_detected.shape
     diagonal_length = int(np.ceil(np.sqrt(height**2 + width**2)))
 
@@ -40,6 +76,18 @@ def hough_transform(edges_detected, angle_resolution=1):
 
 
 def extract_lines(hough_accumulator, angle_range, diagonal_length, vote_threshold=500):
+    """Extract the (rho, theta) peaks from the accumulator as candidate lines.
+
+    Args:
+        hough_accumulator, angle_range, diagonal_length: As returned
+            by :func:`hough_transform`.
+        vote_threshold: Minimum vote count for an accumulator cell to
+            be reported as a detected line.
+
+    Returns:
+        A list of ``(rho, theta, votes)`` tuples, sorted by descending
+        vote count (strongest/most-supported lines first).
+    """
     detected_lines = []
     for r_idx in range(hough_accumulator.shape[0]):
         for theta_idx in range(hough_accumulator.shape[1]):
@@ -53,6 +101,19 @@ def extract_lines(hough_accumulator, angle_range, diagonal_length, vote_threshol
 
 
 def draw_lines(image, detected_lines, scale_factor):
+    """Draw each detected (rho, theta) line across the full-resolution image.
+
+    Args:
+        image: Full-resolution BGR image to draw onto (not mutated;
+            drawing happens on a copy).
+        detected_lines: Output of :func:`extract_lines`.
+        scale_factor: The same downscale factor edge detection used,
+            so rho (measured in downscaled-image pixels) is rescaled
+            back to the full-resolution coordinate system before drawing.
+
+    Returns:
+        A copy of ``image`` with each detected line drawn in red.
+    """
     output_image = image.copy()
     for r_small, theta, _votes in detected_lines:
         r_original = r_small / scale_factor

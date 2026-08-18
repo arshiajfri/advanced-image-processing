@@ -1,24 +1,40 @@
-"""Shared ground-control-point (GCP) train/test split for item 4.
+"""Reproducible Ground Control Point (GCP) / Independent Check Point (ICP) split.
 
-The assignment requires ~67% of control points to build each geometric
-model (GCPs) and the remaining ~33% held out as Independent Check
-Points (ICPs) to report each model's accuracy. The split is seeded so
-it is reproducible and identical across the 2D and 3D scripts.
+Photogrammetric accuracy assessment (item 4) requires fitting each
+geometric-correction model on one subset of the surveyed control
+points (the GCPs) and reporting its accuracy against a *disjoint*
+subset it never saw during fitting (the ICPs) -- otherwise the
+reported RMSE only measures how well the model memorized its own
+training data, not how well it generalizes. This module centralizes
+that split so both the 2D and 3D geometric-correction scripts use
+the identical partition of points, and so the partition is
+deterministic (seeded) rather than silently changing between runs.
 """
 
 import numpy as np
 
 
 def split_control_points(points, train_fraction=0.67, seed=42):
-    """Randomly (but reproducibly) split points into GCP/ICP sets.
+    """Split surveyed control points into a GCP (fit) set and an ICP (test) set.
+
+    The split is performed by shuffling point indices with a seeded
+    NumPy random generator and slicing the shuffled order -- this
+    keeps the partition reproducible across runs and across scripts
+    without persisting any state to disk.
 
     Args:
-        points: DataFrame with a "No" column and one row per point.
-        train_fraction: Fraction of points used as GCPs (model fitting).
-        seed: RNG seed, so the same split is produced every run.
+        points: A pandas DataFrame with one row per surveyed point and
+            at least a "No" (point ID) column.
+        train_fraction: Fraction of points assigned to the GCP
+            (model-fitting) set; the remainder becomes the ICP
+            (independent accuracy check) set. The assignment spec
+            calls for approximately 0.67 (67%).
+        seed: Seed for the random permutation, so re-running any script
+            reproduces exactly the same GCP/ICP membership.
 
     Returns:
-        (gcp_points, icp_points), each sorted by "No".
+        A ``(gcp_points, icp_points)`` tuple of DataFrames, each
+        re-sorted by point "No" and with a fresh integer index.
     """
     rng = np.random.default_rng(seed)
     n = len(points)

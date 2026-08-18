@@ -1,68 +1,47 @@
 # Data
 
-This repo's data files are not tracked in git (see `.gitignore`) --
-some are large rasters, one is a personal photo, and the Eiffel Tower
-pair isn't included at all. This describes what each script expects
-so you can (re)populate this directory yourself.
+This directory's contents are not tracked in version control (see the repository's `.gitignore`): several files are large geospatial rasters, one is a non-redistributable personal photograph, and the SIFT test pair is not bundled at all. This document specifies exactly what each script expects, so the dataset can be reproduced locally.
 
-By default every script looks here, at `<repo_root>/Data/`. To point
-at a different location instead, set the `AIP_DATA_DIR` environment
-variable (see `src/common/paths.py`).
+By default, every script resolves paths relative to `<repository_root>/Data/`. To use a different location instead, set the `AIP_DATA_DIR` environment variable (see `src/common/paths.py`).
 
-## Landsat-9
+## Landsat-9 Multispectral Imagery
 
-`Landsat-9/B1.TIF` ... `Landsat-9/B11.TIF`, `Landsat-9/QA_PIXEL.TIF`
+**Files:** `Landsat-9/B1.TIF` through `Landsat-9/B11.TIF`, `Landsat-9/QA_PIXEL.TIF`
+**Used by:** `item01`, `item02`, `item06`
 
-Used by: item01, item02, item06.
+A Landsat-9 Collection 2 Level-1/2 scene, one GeoTIFF per spectral band. Any scene may be downloaded from the USGS [EarthExplorer](https://earthexplorer.usgs.gov/) or [Machine-to-Machine (M2M) API](https://m2m.cr.usgs.gov/), or via the [Landsat public dataset on AWS](https://registry.opendata.aws/usgs-landsat/). Place the individual band files directly in this folder. Bands 1–6 are required for the PCA in `item06`; band 5 alone suffices for `item01` and `item02`.
 
-A Landsat-9 Collection 2 Level-1/2 scene, one GeoTIFF per band.
-Download any scene from the USGS [EarthExplorer](https://earthexplorer.usgs.gov/)
-or [USGS M2M](https://m2m.cr.usgs.gov/), or via the [Copernicus/AWS Landsat
-public bucket](https://registry.opendata.aws/usgs-landsat/), and place the
-individual band files directly in this folder (band 1-6 are needed for
-item06's PCA; band 5 for items 1 and 2).
+## SPOT Satellite Scene and Ground Control Points
 
-## SPOT image + control points
+**Files:** `Imag_03_Spot.jpg`, `Image_03_Spot_Coordinates.txt`, `DEM.tif`
+**Used by:** `item04`, `item05`
 
-`Imag_03_Spot.jpg`, `Image_03_Spot_Coordinates.txt`, `DEM.tif`
+A SPOT satellite scene, an accompanying ground-control-point (GCP) file (whitespace-separated columns: point number, image *x*, image *y*, ground *X*, ground *Y*, ground *Z*), and a Digital Elevation Model covering the same footprint. If substituting a different scene, ensure the GCP file provides a sufficient number of well-distributed points for the higher-order polynomial models to remain well-conditioned.
 
-Used by: item04, item05.
+## SIFT Test Image Pair
 
-A SPOT satellite scene with a matching ground-control-point file
-(whitespace-separated columns: point No, image x, image y, ground X,
-ground Y, ground Z) and a DEM covering the same area, all provided by
-the course. Substitute your own scene + GCPs + DEM if you don't have
-the originals -- `Image_03_Spot_Coordinates.txt` needs at least a
-handful of points for the polynomial models to be well-conditioned.
+**Files:** `Eiffel3.jpg`, `Eiffel4.jpg`
+**Used by:** `item07` (SIFT)
 
-## Eiffel Tower image pair
+Not included, as these are not this project's images to redistribute. Any two photographs of the same subject from differing viewpoints are suitable; the original coursework referenced a public tutorial's Eiffel Tower pair, available at:
+https://www.analyticsvidhya.com/blog/2019/10/detailed-guide-powerful-sift-technique-image-matching-python/
 
-`Eiffel3.jpg`, `Eiffel4.jpg`
+Place your chosen pair here as `Eiffel3.jpg` / `Eiffel4.jpg`, or supply explicit paths at runtime:
 
-Used by: item07 (SIFT).
+```bash
+python src/item07_sift.py --image1 <path> --image2 <path>
+```
 
-Not included (not this project's to redistribute). The assignment
-suggests two Eiffel Tower photos, e.g. from the tutorial at
-https://www.analyticsvidhya.com/blog/2019/10/detailed-guide-powerful-sift-technique-image-matching-python/ --
-any two photos of the same object from different viewpoints work.
-Place them here as `Eiffel3.jpg` / `Eiffel4.jpg`, or run
-`python src/item07_sift.py --image1 <path> --image2 <path>`.
+## Auxiliary Test Images
 
-## Small test images
+**Files:** `Parrot.png`, `Butterfly.png`, `circles.png`, `rect.png`, `Opening.png`
+**Used by:** `item11` (clustering), `item12` (superpixels), `item13` (morphology)
 
-`Parrot.png`, `Butterfly.png`, `circles.png`, `rect.png`, `Opening.png`
+Any natural photograph is suitable for the clustering scripts (K-Means, ISODATA, SLIC); any binary or cleanly thresholdable shape image is suitable for the morphology scripts. Substitute your own by updating the filename referenced in the relevant script's `main()`.
 
-Used by: item11 (clustering), item12 (superpixels), item13 (morphology).
+## Personal Photograph
 
-Any photo (for K-Means/ISODATA/SLIC) or binary/thresholdable shape
-image (for the morphology scripts) works -- swap in your own and
-update the filename in the relevant script's `main()`.
+**File:** `IMG_5879.JPG`
+**Used by:** `item08` (LoG), `item09` (DoG), `item10` (Canny)
 
-## Personal photo
-
-`IMG_5879.JPG`
-
-Used by: item08 (LoG), item09 (DoG), item10 (Canny).
-
-Any photo works; this one is not included since it isn't a
-generic/reusable asset. Point the scripts at your own image.
+Any photograph works equally well for these edge-detection demonstrations; this particular file is withheld as it is a personal image rather than a generic, reusable asset. Point the scripts at an image of your own.

@@ -8,6 +8,16 @@ Independent Check Points (ICPs) to report each model's RMSE accuracy,
 per the assignment spec. The fitted degree-2 polynomial is then used
 to resample the image onto a regular ground grid, both with nearest
 neighbor and with bilinear interpolation.
+
+Every model below is fit the same way: each is linear (or linearizable)
+in its unknown coefficients, so a design matrix A and observation
+vector L are assembled from the GCP coordinates such that A @ X = L,
+and the coefficient vector X is recovered by ordinary least squares
+(the normal-equation form ``X = inv(A.T @ A) @ A.T @ L``). The models
+differ only in how many terms go into A -- more terms (higher
+polynomial degree) fit the training points more tightly but risk
+overfitting and numerical instability, which is exactly what the
+held-out ICP accuracy check below is designed to catch.
 """
 
 from itertools import combinations
@@ -24,10 +34,19 @@ from common.gcp import split_control_points
 # ---------------------------------------------------------------- I/O ----
 
 def load_spot_image():
+    """Load the SPOT scene as a BGR array (OpenCV's native channel order)."""
     return cv2.imread(str(data_path("Imag_03_Spot.jpg")))
 
 
 def load_control_points():
+    """Load and sort the surveyed ground-control-point table.
+
+    Returns:
+        A DataFrame with columns ["No", "x", "y", "X", "Y", "Z"]:
+        "No" is the point ID, lowercase (x, y) are image pixel
+        coordinates, uppercase (X, Y, Z) are the corresponding
+        surveyed ground coordinates, sorted by "No".
+    """
     points = pd.read_csv(
         data_path("Image_03_Spot_Coordinates.txt"),
         header=None,
@@ -38,8 +57,12 @@ def load_control_points():
 
 
 # ------------------------------------------------------------- Plots ----
+# The functions in this section are presentation-only: they visualize
+# inputs/outputs (the raw scene, its histogram, GCP/ICP placement, and
+# residual vectors) and have no effect on any fitted model's accuracy.
 
 def show_image(image_data, title="Spot Image"):
+    """Display a single-band or grayscale-styled image with a colorbar."""
     plt.imshow(image_data, cmap="gray")
     colorbar = plt.colorbar(orientation="vertical")
     colorbar.set_label("Pixel Intensity", fontsize=14, weight="bold")
@@ -49,6 +72,7 @@ def show_image(image_data, title="Spot Image"):
 
 
 def plot_histogram(image_data):
+    """Plot a 256-bin pixel-intensity histogram of the raw image array."""
     plt.hist(image_data.ravel(), bins=256, range=[0, 256], color="purple", edgecolor="black", alpha=0.7)
     plt.title("Grayscale Image Histogram", fontsize=16, fontweight="bold", color="black")
     plt.xlabel("Pixel Intensity", fontsize=14, color="darkslategray")
@@ -58,6 +82,7 @@ def plot_histogram(image_data):
 
 
 def _annotate_points(points):
+    """Label each point on the current plot axes with its point "No"."""
     for i in range(points.shape[0]):
         x_coord, y_coord = points.iloc[i, 1], points.iloc[i, 2]
         plt.text(x_coord + 80, y_coord - 10, str(points.iloc[i, 0]), fontsize=12, color="red", weight="bold",
@@ -117,6 +142,19 @@ def plot_dr_vectors(img, icp_points, gcp_points, points, dr_x, dr_y, scale_facto
 # ------------------------------------------------------------ Accuracy ----
 
 def calculate_RMSE(observed_x, observed_y, calculated_x, calculated_y):
+    """Compute the positional Root Mean Square Error between observed and model-predicted points.
+
+    Args:
+        observed_x, observed_y: True (surveyed) coordinates.
+        calculated_x, calculated_y: Model-predicted coordinates at the
+            same points.
+
+    Returns:
+        A 3-tuple ``(rmse, dr_x, dr_y)``: the scalar 2D positional
+        RMSE (Bessel-corrected, N-1), and the signed per-point x/y
+        residual vectors (calculated - observed) used elsewhere to
+        draw residual/error vectors on the image.
+    """
     dr_x = calculated_x - observed_x
     dr_y = calculated_y - observed_y
     residuals = np.sqrt(dr_x**2 + dr_y**2)
@@ -125,10 +163,39 @@ def calculate_RMSE(observed_x, observed_y, calculated_x, calculated_y):
 
 
 # --------------------------------------------------------- 2D models ----
-# Each model is fit from n GCPs (x_GCP, y_GCP <-> X_GCP, Y_GCP) via
-# least squares, then evaluated at arbitrary (X_coord, Y_coord).
+# Each model below has the same calling convention:
+#   model(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord)
+# fitting from n ground control points (image (x_GCP, y_GCP) <-> ground
+# (X_GCP, Y_GCP)) via ordinary least squares, then evaluating the
+# fitted model at arbitrary ground coordinates (X_coord, Y_coord) to
+# predict the corresponding image coordinates. Each stacks the n
+# x-equations on top of n y-equations into one 2n-row design matrix A
+# and observation vector L, then solves the normal equations
+# ``X = inv(A.T @ A) @ A.T @ L`` for the model's coefficients.
 
 def conformal(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
+    """4-parameter Conformal (similarity) transform: uniform scale + rotation + translation.
+
+    x = a*X + b*Y + c
+    y = -b*X + a*Y + d
+
+    The tightly coupled (a, b) pair enforces that scale and rotation
+    are identical in both axes (no shear, no independent x/y
+    scaling) -- the fewest degrees of freedom of any model here, so
+    it is the most robust to noisy GCPs but the least able to absorb
+    genuine non-rigid distortion in the scene.
+
+    Args:
+        x_GCP, y_GCP: Image-space coordinates of the n control points
+            used to fit the model.
+        X_GCP, Y_GCP: Corresponding ground-space coordinates.
+        X_coord, Y_coord: Ground coordinates to evaluate the fitted
+            model at (may be the same GCPs, for a fit-residual check,
+            or held-out ICPs, for an independent accuracy check).
+
+    Returns:
+        Predicted image-space ``(x_coord_calc, y_coord_calc)``.
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
 
@@ -151,6 +218,23 @@ def conformal(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
 
 
 def affine(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
+    """6-parameter Affine transform: independent per-axis scale/shear/rotation + translation.
+
+    x = a1*X + a2*Y + a3
+    y = b1*X + b2*Y + b3
+
+    Unlike the Conformal model, x and y each get an independent
+    linear combination of (X, Y) -- so this can absorb shear and
+    non-uniform scaling, at the cost of 2 more degrees of freedom.
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP: Control-point coordinates used to
+            fit the model (image-space, ground-space respectively).
+        X_coord, Y_coord: Ground coordinates to evaluate the model at.
+
+    Returns:
+        Predicted image-space ``(x_coord_calc, y_coord_calc)``.
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
 
@@ -171,7 +255,27 @@ def affine(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
 
 
 def affine_backward(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
-    """Fits image (x, y) as a function of ground (X, Y) -- the inverse direction of affine()."""
+    """6-parameter Affine transform in the *inverse* direction of affine(): ground -> image.
+
+    X = a1*x + a2*y + a3
+    Y = b1*x + b2*y + b3
+
+    Used to map the image's corner pixels into approximate ground
+    coordinates (to lay out a ground-space resampling grid) and, more
+    generally, wherever an image coordinate needs to be predicted
+    from a ground coordinate rather than the reverse.
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP: Control-point coordinates used to
+            fit the model.
+        X_coord, Y_coord: Image-space coordinates to evaluate the
+            (inverse-direction) model at.
+
+    Returns:
+        Predicted ground-space ``(X_coord_calc, Y_coord_calc)``
+        (despite the generic parameter names, inherited from the
+        shared calling convention).
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((X_GCP, Y_GCP))
 
@@ -192,6 +296,26 @@ def affine_backward(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
 
 
 def polynomialD2(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
+    """2nd-degree bivariate polynomial transform (12 coefficients total).
+
+    x = a00 + a10*X + a01*Y + a20*X^2 + a11*X*Y + a02*Y^2
+    y = b00 + b10*X + b01*Y + b20*X^2 + b11*X*Y + b02*Y^2
+
+    Adds every quadratic cross-term of X and Y on top of the affine
+    terms, letting the model absorb smoothly-varying (e.g. terrain- or
+    sensor-geometry-induced) nonlinear distortion that a purely linear
+    model cannot. In practice (see README validation results) this is
+    the best-fitting 2D model here -- enough flexibility to track real
+    distortion without the numerical fragility of the degree-3 model.
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP: Control-point coordinates used to
+            fit the model.
+        X_coord, Y_coord: Ground coordinates to evaluate the model at.
+
+    Returns:
+        Predicted image-space ``(x_coord_calc, y_coord_calc)``.
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
 
@@ -218,11 +342,30 @@ def polynomialD2(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
 def polynomialD3(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
     """3rd-degree polynomial, fit over every combination of the higher-order terms.
 
-    Kept exactly as originally written: this enumerates all subsets of
-    the four cubic terms (1 to 4 of them) on top of the fixed
-    degree-<=2 terms, returning one (x_calc, y_calc) pair per subset
-    rather than a single "the" cubic fit -- that combinatorial search
-    is the original author's design and is left untouched here.
+    Extends polynomialD2 with the four cubic cross-terms
+    (Y^3, X^2*Y, X*Y^2, X^3). Rather than fitting a single model with
+    all four cubic terms included, this enumerates every non-empty
+    subset of them (15 subsets total: C(4,1) + C(4,2) + C(4,3) +
+    C(4,4)) on top of the fixed degree-<=2 terms, fitting and
+    returning one model per subset. This lets the caller compare
+    which combination of cubic terms actually improves ICP accuracy
+    versus which ones overfit -- a genuine model-selection sweep
+    rather than a single fixed degree-3 fit.
+
+    Kept exactly as originally written: this combinatorial-subset
+    design is the original author's, and is left untouched here.
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP: Control-point coordinates used to
+            fit each candidate model.
+        X_coord, Y_coord: Ground coordinates to evaluate every
+            candidate model at.
+
+    Returns:
+        A 2-tuple ``(x_coord_calc, y_coord_calc)`` of *lists*, one
+        entry per cubic-term subset (15 entries), each entry itself an
+        array of predicted coordinates for every point in
+        ``(X_coord, Y_coord)``.
     """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
@@ -286,6 +429,27 @@ def polynomialD3(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
 
 
 def projective(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
+    """8-parameter Projective (homography) transform.
+
+    x = (a1*X + a2*Y + a3) / (c1*X + c2*Y + 1)
+    y = (b1*X + b2*Y + b3) / (c1*X + c2*Y + 1)
+
+    Models the true perspective (central) projection of a flat ground
+    plane onto the image, including the "vanishing point" convergence
+    a pure polynomial model cannot represent. The shared denominator
+    (c1, c2) is what distinguishes this from the affine model and is
+    solved for directly by moving the ``-x*X``/``-x*Y`` (resp. y)
+    cross-terms into the linear design matrix -- the standard
+    linearization of the otherwise-nonlinear homography equations.
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP: Control-point coordinates used to
+            fit the model.
+        X_coord, Y_coord: Ground coordinates to evaluate the model at.
+
+    Returns:
+        Predicted image-space ``(x_coord_calc, y_coord_calc)``.
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
 
@@ -308,7 +472,27 @@ def projective(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord):
 # ------------------------------------------------------- Resampling ----
 
 def bilinear_interpolation_vectorized(image_data, x_img, y_img):
-    """Bilinear resampling of a single-channel-indexed image at fractional (x, y) coordinates."""
+    """Bilinear resampling of a single-channel-indexed image at fractional (x, y) coordinates.
+
+    For each query point, takes a weighted average of the 4 pixels
+    surrounding its fractional coordinate, with weights proportional
+    to proximity -- the standard radiometric resampling method the
+    assignment requires (as opposed to simply rounding to the nearest
+    integer pixel, which the "nearest neighbor" pathway alongside this
+    one does instead).
+
+    Args:
+        image_data: Source image array, shape (H, W, C) -- only
+            channel 0 is sampled. Internally padded by one row/column
+            (edge-replicated) so points exactly on the bottom/right
+            border still have 4 valid neighbors.
+        x_img: Fractional row-index query coordinates (1D array).
+        y_img: Fractional column-index query coordinates (1D array,
+            same length as ``x_img``).
+
+    Returns:
+        1D integer array of resampled pixel values, one per query point.
+    """
     image_data = np.vstack([image_data, image_data[-1:, :]])
     image_data = np.hstack([image_data, image_data[:, -1:]])
 
@@ -330,9 +514,23 @@ def bilinear_interpolation_vectorized(image_data, x_img, y_img):
 
 
 def resample_to_ground_grid(image_data, x_GCP, y_GCP, X_GCP, Y_GCP):
-    """Backward-map a regular ground grid into image space and resample it
-    both with nearest-neighbor and bilinear interpolation (assignment's
-    required radiometric resampling method)."""
+    """Resample the source image onto a regular 10-meter ground-space grid.
+
+    This is "indirect" (backward) resampling, the standard approach:
+    rather than projecting each source pixel forward into ground
+    space (which would leave gaps), it walks every *output* grid cell,
+    maps it backward into image space via the fitted degree-2
+    polynomial model, and pulls a pixel value from there -- guaranteeing
+    every output cell gets filled. Nearest-neighbor (fast, blocky) and
+    bilinear interpolation (smoother, the assignment's required
+    method) are both produced for comparison.
+
+    Args:
+        image_data: Source image array, shape (H, W, C).
+        x_GCP, y_GCP, X_GCP, Y_GCP: The GCP subset used to fit both
+            the corner-projecting affine_backward() model and the
+            grid-sampling polynomialD2() model.
+    """
     x_corners = np.array([0, 0, image_data.shape[0], image_data.shape[0]])
     y_corners = np.array([0, image_data.shape[1], image_data.shape[1], 0])
     X_corners, Y_corners = affine_backward(x_GCP, y_GCP, X_GCP, Y_GCP, x_corners, y_corners)
@@ -392,6 +590,17 @@ def resample_to_ground_grid(image_data, x_GCP, y_GCP, X_GCP, Y_GCP):
 # ---------------------------------------------------------------- main ----
 
 def _rmse_report(name, x_GCP, y_GCP, X_GCP, Y_GCP, x_ICP, y_ICP, X_ICP, Y_ICP, model_fn):
+    """Fit ``model_fn``, print its GCP (fit-residual) and ICP (independent-check) RMSE.
+
+    Args:
+        name: Human-readable model name, for the printed report.
+        x_GCP, y_GCP, X_GCP, Y_GCP: GCP coordinates used to fit the model.
+        x_ICP, y_ICP, X_ICP, Y_ICP: Held-out ICP coordinates used to
+            independently evaluate it.
+        model_fn: One of the model functions above, matching the
+            ``model(x_GCP, y_GCP, X_GCP, Y_GCP, X_coord, Y_coord)``
+            calling convention.
+    """
     x_icp_calc, y_icp_calc = model_fn(x_GCP, y_GCP, X_GCP, Y_GCP, X_ICP, Y_ICP)
     x_gcp_calc, y_gcp_calc = model_fn(x_GCP, y_GCP, X_GCP, Y_GCP, X_GCP, Y_GCP)
 
@@ -403,6 +612,7 @@ def _rmse_report(name, x_GCP, y_GCP, X_GCP, Y_GCP, x_ICP, y_ICP, X_ICP, Y_ICP, m
 
 
 def main():
+    """Fit every 2D model, report GCP/ICP RMSE for each, then resample the image to ground space."""
     image_data = load_spot_image()
     show_image(image_data, "Spot Image")
     plot_histogram(image_data)

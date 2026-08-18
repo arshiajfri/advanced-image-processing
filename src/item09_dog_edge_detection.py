@@ -1,8 +1,14 @@
 """Item 9: Difference of Gaussians (DoG) edge detection, implemented from scratch.
 
-Blurs the image with two Gaussian kernels of different sigma, takes
-their difference, and detects edges via zero-crossing (no cv2 filter
-or edge-detection calls beyond cv2.normalize for display scaling).
+DoG is a cheap, close approximation to the Laplacian of Gaussian used
+in item 8: subtracting a heavily-blurred copy of an image from a
+lightly-blurred copy approximates the second-derivative response the
+LoG kernel computes directly, without needing a Laplacian kernel at
+all -- this is the same approximation that underlies SIFT's
+scale-space pyramid in item 7. Blurs the image with two Gaussian
+kernels of different sigma, takes their difference, and detects edges
+via zero-crossing (no cv2 filter or edge-detection calls beyond
+cv2.normalize for display scaling).
 """
 
 import numpy as np
@@ -13,7 +19,14 @@ from common.paths import data_path
 
 
 def gaussian_kernel(sigma):
-    """NxN Gaussian kernel, N = 6*sigma + 1 rounded up to odd."""
+    """Build an NxN Gaussian smoothing kernel (N = 6*sigma + 1, rounded up to odd).
+
+    Args:
+        sigma: Gaussian standard deviation, in pixels.
+
+    Returns:
+        A normalized (sums to 1) 2D array.
+    """
     size = int(6 * sigma) + 1
     if size % 2 == 0:
         size += 1
@@ -28,7 +41,16 @@ def gaussian_kernel(sigma):
 
 
 def convolve(image, kernel):
-    """Manual (nested-loop) convolution with zero padding."""
+    """Manual (nested-loop) 2D convolution with zero padding.
+
+    Args:
+        image: 2D input array.
+        kernel: 2D convolution kernel, applied with its center aligned
+            to each output pixel.
+
+    Returns:
+        A float32 array the same shape as ``image``.
+    """
     img_h, img_w = image.shape
     k_h, k_w = kernel.shape
     pad_h, pad_w = k_h // 2, k_w // 2
@@ -44,14 +66,34 @@ def convolve(image, kernel):
 
 
 def dog_operator(image, sigma1, sigma2):
-    """Difference of two Gaussian blurs at different scales."""
+    """Compute the Difference of Gaussians: two blurs at different scales, subtracted.
+
+    Args:
+        image: 2D grayscale input.
+        sigma1: Standard deviation of the "fine" (less-blurred) Gaussian.
+        sigma2: Standard deviation of the "coarse" (more-blurred)
+            Gaussian; sigma2 > sigma1 is expected so the difference
+            approximates a band-pass filter centered between the two scales.
+
+    Returns:
+        The signed float32 difference image (positive where the finer
+        blur exceeds the coarser one, negative where the reverse holds).
+    """
     blurred1 = convolve(image, gaussian_kernel(sigma1))
     blurred2 = convolve(image, gaussian_kernel(sigma2))
     return blurred1 - blurred2
 
 
 def zero_cross(image, threshold):
-    """Flag a pixel as an edge if it and a 4-neighbor straddle +/-threshold."""
+    """Flag a pixel as an edge if it and a 4-neighbor straddle +/-threshold.
+
+    Args:
+        image: Signed response image (the DoG output).
+        threshold: Minimum magnitude on both sides of the crossing.
+
+    Returns:
+        A binary (0/255) edge map.
+    """
     edge_output = np.zeros_like(image, dtype=np.uint8)
 
     for i in range(1, image.shape[0] - 1):
@@ -69,6 +111,7 @@ def zero_cross(image, threshold):
 
 
 def main():
+    """Run DoG edge detection on the sample photo and display the pipeline stages."""
     img = cv2.imread(str(data_path("IMG_5879.JPG")), cv2.IMREAD_GRAYSCALE)
     if img is None:
         print("Error loading image!")

@@ -1,14 +1,22 @@
 """Item 4: Geometric correction of the SPOT image (3D models).
 
-Fits 3D Affine, 3D Global Polynomial (degree 2), and Direct Linear
-Transformation (DLT) models from image (x, y) to ground (X, Y, Z)
-coordinates, using the DEM for elevation. Reuses the I/O, plotting,
-RMSE, GCP/ICP split, and bilinear-resampling helpers from
-item04_01_geometric_correction_2d.py rather than duplicating them.
+Fits 3D Affine, 3D Global Polynomial (degree 2), and full Direct
+Linear Transformation (DLT) models from image (x, y) to ground
+(X, Y, Z) coordinates, using a Digital Elevation Model (DEM) to supply
+the missing Z at each ground point. Adding elevation as a third
+predictor lets these models account for terrain-relief displacement
+(the apparent shift of features due to elevation differences, which a
+purely 2D model conflates with genuine planimetric error) -- which is
+exactly why the 3D degree-2 polynomial outperforms every 2D model in
+this project's validation results (see the top-level README).
+
+Reuses the I/O, plotting, RMSE, GCP/ICP split, and bilinear-resampling
+helpers from item04_01_geometric_correction_2d.py rather than
+duplicating them; run this from within the repository (not copied out
+standalone) so that import resolves.
 """
 
 import numpy as np
-import pandas as pd
 import rasterio
 import matplotlib.pyplot as plt
 
@@ -29,8 +37,25 @@ from item04_01_geometric_correction_2d import (
 
 
 # --------------------------------------------------------- 3D models ----
+# Each model below extends its 2D counterpart in item04_01 with a Z
+# term, fit the same way: stack the design matrix/observation vector
+# and solve the normal equations by ordinary least squares.
 
 def affine3D(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_coord, Y_coord, Z_coord):
+    """8-parameter 3D Affine transform: adds an elevation term to the 2D affine model.
+
+    x = a1*X + a2*Y + a3*Z + a4
+    y = b1*X + b2*Y + b3*Z + b4
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP: Control-point coordinates
+            (image-space x/y, ground-space X/Y/Z) used to fit the model.
+        X_coord, Y_coord, Z_coord: Ground coordinates (with DEM-derived
+            elevation) to evaluate the model at.
+
+    Returns:
+        Predicted image-space ``(x_coord_calc, y_coord_calc)``.
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
 
@@ -51,6 +76,28 @@ def affine3D(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_coord, Y_coord, Z_coord):
 
 
 def polynomial3DD2(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_coord, Y_coord, Z_coord):
+    """20-parameter 3D Global Polynomial (degree 2) transform.
+
+    x = a00 + a10*X + a01*Y + a001*Z + a20*X^2 + a02*Y^2 + a002*Z^2
+           + a11*X*Y + a101*X*Z + a011*Y*Z
+    y = (same form with the b-coefficients)
+
+    Every quadratic term in X, Y, and Z (including cross-terms between
+    elevation and planimetric position), analogous to polynomialD2 in
+    the 2D script but one dimension richer. Empirically the
+    best-performing model in this project (see README) -- it has
+    enough flexibility to track both planimetric and relief-induced
+    distortion without the DLT's central-projection assumption.
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP: Control-point coordinates
+            used to fit the model.
+        X_coord, Y_coord, Z_coord: Ground coordinates to evaluate the
+            model at.
+
+    Returns:
+        Predicted image-space ``(x_coord_calc, y_coord_calc)``.
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
 
@@ -80,6 +127,27 @@ def polynomial3DD2(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_coord, Y_coord, Z_coord)
 
 
 def DLT(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_coord, Y_coord, Z_coord):
+    """11-parameter Direct Linear Transformation (DLT): full 3D central-projection model.
+
+    x = (a1*X + a2*Y + a3*Z + a4) / (c1*X + c2*Y + c3*Z + 1)
+    y = (b1*X + b2*Y + b3*Z + b4) / (c1*X + c2*Y + c3*Z + 1)
+
+    The classical photogrammetric/computer-vision camera model: a true
+    3D perspective projection (the 3D analogue of the 2D projective
+    transform), linearized the same way -- the denominator's cross
+    terms are moved into the design matrix so the whole system remains
+    solvable by ordinary least squares despite being a ratio of linear
+    functions.
+
+    Args:
+        x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP: Control-point coordinates
+            used to fit the model.
+        X_coord, Y_coord, Z_coord: Ground coordinates to evaluate the
+            model at.
+
+    Returns:
+        Predicted image-space ``(x_coord_calc, y_coord_calc)``.
+    """
     n = x_GCP.shape[0]
     L = np.concatenate((x_GCP, y_GCP))
 
@@ -104,11 +172,28 @@ def DLT(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_coord, Y_coord, Z_coord):
 # ---------------------------------------------------------------- DEM ----
 
 def load_dem():
+    """Open the DEM raster (caller is responsible for closing it, e.g. via ``with``)."""
     return rasterio.open(data_path("DEM.tif"))
 
 
 def sample_dem_at_ground_points(dem_dataset, dem_data, X_Ground, Y_Ground):
-    """Convert ground (X, Y) coordinates to DEM pixel (row, col) and bilinearly sample elevation."""
+    """Look up terrain elevation at arbitrary ground coordinates via bilinear DEM sampling.
+
+    Args:
+        dem_dataset: Open rasterio dataset for the DEM (used for its
+            affine geotransform).
+        dem_data: The DEM's first band as a 2D array (row, col) -> elevation.
+        X_Ground, Y_Ground: Ground-space query coordinates (same CRS
+            as the DEM).
+
+    Returns:
+        1D array of bilinearly-interpolated elevation values, one per
+        query point.
+    """
+    # The DEM's inverse geotransform maps ground (X, Y) -> fractional
+    # (col, row); reusing the 2D script's bilinear helper (which
+    # indexes as [row, col, channel]) needs a trailing channel axis
+    # since the DEM, unlike the SPOT image, has no color channels.
     cols, rows = ~dem_dataset.transform * (X_Ground, Y_Ground)
     return bilinear_interpolation_vectorized(dem_data[:, :, np.newaxis], rows, cols)
 
@@ -117,6 +202,18 @@ def sample_dem_at_ground_points(dem_dataset, dem_data, X_Ground, Y_Ground):
 
 def _rmse_3d_report(name, x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP,
                      x_ICP, y_ICP, X_ICP, Y_ICP, Z_ICP, model_fn):
+    """Fit a 3D ``model_fn``, print and return its GCP/ICP RMSE.
+
+    Args:
+        name: Human-readable model name, for the printed report.
+        x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP: GCP coordinates used to fit.
+        x_ICP, y_ICP, X_ICP, Y_ICP, Z_ICP: Held-out ICP coordinates
+            used to independently evaluate the fit.
+        model_fn: One of the 3D model functions above.
+
+    Returns:
+        A ``(rmse_gcp, rmse_icp)`` tuple of scalar RMSE values.
+    """
     x_icp_calc, y_icp_calc = model_fn(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_ICP, Y_ICP, Z_ICP)
     x_gcp_calc, y_gcp_calc = model_fn(x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP, X_GCP, Y_GCP, Z_GCP)
 
@@ -129,6 +226,14 @@ def _rmse_3d_report(name, x_GCP, y_GCP, X_GCP, Y_GCP, Z_GCP,
 
 
 def plot_rmse_comparison(models, gcp_rmse, icp_rmse):
+    """Render a grouped bar chart comparing each 3D model's GCP vs. ICP RMSE.
+
+    Args:
+        models: List of model display names, in the same order as
+            ``gcp_rmse``/``icp_rmse``.
+        gcp_rmse: Fit-residual RMSE per model.
+        icp_rmse: Independent-check RMSE per model.
+    """
     x = np.arange(len(models))
     bar_width = 0.35
 
@@ -157,6 +262,7 @@ def plot_rmse_comparison(models, gcp_rmse, icp_rmse):
 # ---------------------------------------------------------------- main ----
 
 def main():
+    """Fit every 3D model, report GCP/ICP RMSE for each, then resample the image to ground space."""
     image_data = load_spot_image()
     points = load_control_points()
     gcp_points, icp_points = split_control_points(points, train_fraction=0.67, seed=42)

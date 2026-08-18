@@ -196,6 +196,35 @@ def match_features(descs1, descs2, ratio=0.75):
 
 def run_sift(image_path1, image_path2, num_octaves=2, num_scales=3,
              contrast_thresh=0.04, edge_thresh=10, ratio=0.75, top_n=500):
+    """Run the full SIFT pipeline on a pair of images: detect, describe, and match.
+
+    Args:
+        image_path1, image_path2: Paths to the two images to match.
+        num_octaves: Number of Gaussian-pyramid octaves (each halves
+            the image resolution from the previous one).
+        num_scales: Number of scales per octave; each octave uses
+            num_scales+3 Gaussian levels to produce num_scales+2 DoG
+            levels, of which the interior num_scales are searched for
+            extrema.
+        contrast_thresh: Minimum |DoG value| for a candidate keypoint
+            to be considered (low-contrast rejection).
+        edge_thresh: Hessian-ratio threshold for edge-response
+            rejection (higher = more permissive of edge-like points).
+        ratio: Lowe's ratio-test threshold for accepting a match
+            (best match must be closer than ``ratio`` times the
+            second-best match).
+        top_n: Maximum number of matches to keep, ranked by ascending
+            descriptor distance (strongest matches first).
+
+    Returns:
+        A 5-tuple ``(img1_original, img2_original, descs1, descs2,
+        top_matches)``: the two grayscale source images, each image's
+        list of (keypoint, descriptor) pairs, and the accepted matches
+        as ``(index_into_descs1, index_into_descs2, distance)``.
+
+    Raises:
+        FileNotFoundError: If either image fails to load.
+    """
     img1_original = cv2.imread(str(image_path1), cv2.IMREAD_GRAYSCALE)
     img2_original = cv2.imread(str(image_path2), cv2.IMREAD_GRAYSCALE)
     if img1_original is None or img2_original is None:
@@ -230,6 +259,20 @@ def run_sift(image_path1, image_path2, num_octaves=2, num_scales=3,
 
 
 def draw_matches(img1_original, img2_original, descs1, descs2, matches, seed=42):
+    """Compose a side-by-side visualization with matched keypoints joined by colored lines.
+
+    Args:
+        img1_original, img2_original: The two grayscale source images.
+        descs1, descs2: Per-image (keypoint, descriptor) lists, as
+            returned by :func:`run_sift`.
+        matches: Accepted matches, as returned by :func:`run_sift`.
+        seed: RNG seed for per-match line/marker colors, so the
+            visualization is reproducible across runs.
+
+    Returns:
+        A single BGR image with both source images placed side by
+        side and each match drawn as a colored connecting line.
+    """
     img1_color = cv2.cvtColor(img1_original, cv2.COLOR_GRAY2BGR)
     img2_color = cv2.cvtColor(img2_original, cv2.COLOR_GRAY2BGR)
     h1, w1 = img1_color.shape[:2]
@@ -252,6 +295,7 @@ def draw_matches(img1_original, img2_original, descs1, descs2, matches, seed=42)
 
 
 def main():
+    """Parse CLI arguments, run SIFT on the given (or default) image pair, and display the matches."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image1", default=str(data_path("Eiffel3.jpg")))
     parser.add_argument("--image2", default=str(data_path("Eiffel4.jpg")))

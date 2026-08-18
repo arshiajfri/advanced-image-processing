@@ -1,8 +1,19 @@
 """Item 3.5: 2D Walsh-Hadamard Transform basis functions for an N x N grid (N=8).
 
-The natural-order Hadamard matrix is generated recursively, then rows
-and columns are reordered by sequency (number of sign changes) so the
-basis images are displayed in the conventional Walsh order.
+The Hadamard matrix is a square +-1 matrix with mutually orthogonal
+rows, built by the classic Sylvester recursive construction:
+
+    H(1) = [1]
+    H(2N) = [[H(N),  H(N)],
+             [H(N), -H(N)]]
+
+Rows of ``H(N)`` in this "natural" construction order are *not* sorted
+by sequency (their number of sign changes along the row), which is the
+conventional way to display Walsh functions -- so after building the
+natural-order matrix, its rows/columns are permuted into sequency
+(Walsh) order for display. The 2D basis image at position (i, j) is
+the outer product of Hadamard rows i and j, matching how a separable
+2D transform's basis is built from a 1D basis in general.
 """
 
 import numpy as np
@@ -10,7 +21,15 @@ import matplotlib.pyplot as plt
 
 
 def hadamard_matrix(n):
-    """Generate an N x N Hadamard matrix recursively (N must be a power of 2)."""
+    """Recursively construct an N x N Hadamard matrix (N must be a power of 2).
+
+    Args:
+        n: Matrix size, must be a power of 2.
+
+    Returns:
+        An N x N array of +1/-1 entries with mutually orthogonal rows
+        (H @ H.T == N * I).
+    """
     if n == 1:
         return np.array([[1]])
     h = hadamard_matrix(n // 2)
@@ -18,7 +37,14 @@ def hadamard_matrix(n):
 
 
 def wht_basis_2d(n):
-    """Generate the N*N 2D Walsh-Hadamard basis images (natural Hadamard order)."""
+    """Generate the N^2 2D Walsh-Hadamard basis images (natural Hadamard order).
+
+    Args:
+        n: Grid size N.
+
+    Returns:
+        A list of N^2 2D arrays: basis[i*N + j] = outer(H[i], H[j]).
+    """
     h = hadamard_matrix(n)
     return [np.outer(h[i], h[j]) for i in range(n) for j in range(n)]
 
@@ -28,7 +54,19 @@ def rearrange_basis(basis_functions, n):
 
     Kept as the original explicit index swaps (rather than a generic
     loop) since this reordering is specific to N=8 and was derived
-    empirically to match the conventional Walsh sequency ordering.
+    empirically to match the conventional Walsh sequency ordering --
+    each line below swaps one pair of rows or columns in the
+    (N, N, N, N) index tensor of basis images.
+
+    Args:
+        basis_functions: A length-N^2 sequence of N x N basis images
+            in natural Hadamard order, as returned by
+            :func:`wht_basis_2d`.
+        n: Grid size N.
+
+    Returns:
+        A (N^2, N, N) array of the same basis images, reordered by
+        sequency.
     """
     basis_functions = np.array(basis_functions).reshape(n, n, n, n)
 
@@ -52,6 +90,11 @@ def rearrange_basis(basis_functions, n):
 
 
 def plot_wht_basis_2d(n):
+    """Render the full N x N grid of sequency-ordered Walsh-Hadamard basis images.
+
+    Args:
+        n: Grid size N; produces an N x N array of subplots.
+    """
     basis_functions = wht_basis_2d(n)
     basis_functions = rearrange_basis(basis_functions, n)
 

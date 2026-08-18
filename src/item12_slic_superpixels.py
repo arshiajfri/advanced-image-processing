@@ -15,6 +15,15 @@ from common.paths import data_path
 
 
 def compute_gradient(img_lab):
+    """Central-difference image gradient magnitude on the L (lightness) channel.
+
+    Args:
+        img_lab: Image in CIELAB color space, shape (H, W, 3).
+
+    Returns:
+        A (H, W) gradient-magnitude array (0 on the 1px border, where
+        the central-difference stencil doesn't fit).
+    """
     L = img_lab[:, :, 0]
     grad = np.zeros(L.shape)
     grad[1:-1, 1:-1] = np.sqrt((L[1:-1, 2:] - L[1:-1, :-2]) ** 2 +
@@ -23,6 +32,26 @@ def compute_gradient(img_lab):
 
 
 def initialize_cluster_centers(img_lab, k):
+    """Seed K cluster centers on a regular grid, nudged to a local gradient minimum.
+
+    Starting centers on a uniform grid spaced ``s = sqrt(H*W/K)``
+    pixels apart gives every superpixel roughly the same initial area;
+    each seed is then moved to the lowest-gradient pixel in its
+    immediate 3x3 neighborhood, avoiding starting directly on a strong
+    edge (which would make the initial LAB color unrepresentative of
+    either side of that edge).
+
+    Args:
+        img_lab: Image in CIELAB color space, shape (H, W, 3).
+        k: Target number of superpixels.
+
+    Returns:
+        A 2-tuple ``(centers, s)``: an (N, 5) array of
+        ``[y, x, L, a, b]`` rows (N approximately, not exactly, K --
+        determined by how many grid points fit), and the grid spacing
+        ``s`` used both for seeding and for the search-window radius
+        during clustering.
+    """
     h, w, _ = img_lab.shape
     n = h * w
     s = int(np.sqrt(n / k))  # Grid step size
@@ -44,6 +73,37 @@ def initialize_cluster_centers(img_lab, k):
 
 
 def slic_segmentation(img, k=200, m=20, max_iter=10):
+    """Segment an image into approximately K superpixels via SLIC (Achanta et al., 2012).
+
+    Alternates, per iteration: (1) for each cluster center, scan only
+    its local 2s x 2s neighborhood (not the whole image -- SLIC's key
+    efficiency trick, justified because a well-seeded superpixel
+    shouldn't grow far past its initial grid cell) and assign every
+    pixel there to whichever nearby center has the smallest combined
+    color+spatial distance; (2) recompute each center as the mean
+    (y, x, L, a, b) of its assigned pixels. Stops early once centers
+    move by less than 1 unit in aggregate (converged).
+
+    The combined distance metric is:
+
+        D = sqrt(d_lab^2 + (d_xy / S * m)^2)
+
+    where ``d_lab`` is Euclidean distance in LAB color space,
+    ``d_xy`` is pixel-grid spatial distance, ``S`` is the grid
+    spacing, and ``m`` is a compactness weight controlling the
+    color/spatial tradeoff (larger m -> more spatially regular,
+    "blockier" superpixels; smaller m -> superpixels that hug color
+    boundaries more tightly).
+
+    Args:
+        img: Source image in BGR (OpenCV's native order).
+        k: Target number of superpixels.
+        m: Compactness weight (see above).
+        max_iter: Maximum number of assign/update iterations.
+
+    Returns:
+        An (H, W) integer array of superpixel labels.
+    """
     img_lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float64)
     h, w, _ = img_lab.shape
     centers, s = initialize_cluster_centers(img_lab, k)
@@ -94,6 +154,17 @@ def slic_segmentation(img, k=200, m=20, max_iter=10):
 
 
 def get_clustered_image(img, labels):
+    """Replace every pixel with the mean color of its superpixel.
+
+    Args:
+        img: Original image (any channel order; used only for its
+            colors and shape).
+        labels: Superpixel label map, as returned by
+            :func:`slic_segmentation`.
+
+    Returns:
+        An image the same shape as ``img``, flat-colored per superpixel.
+    """
     clustered_img = np.zeros_like(img, dtype=np.uint8)
     for label in np.unique(labels):
         mask = labels == label
@@ -103,6 +174,18 @@ def get_clustered_image(img, labels):
 
 
 def get_contour_image(img, labels):
+    """Overlay superpixel boundaries (in white) on the original image.
+
+    A pixel is marked as a boundary if any of its 4 direct neighbors
+    carries a different superpixel label than it does.
+
+    Args:
+        img: Original image to draw boundaries onto (not mutated).
+        labels: Superpixel label map.
+
+    Returns:
+        A copy of ``img`` with boundary pixels set to white.
+    """
     contours = np.zeros(labels.shape, dtype=np.uint8)
     h, w = labels.shape
     for y in range(1, h - 1):
@@ -117,6 +200,7 @@ def get_contour_image(img, labels):
 
 
 def main():
+    """Segment the sample image into superpixels and display the results."""
     img_path = data_path("Parrot.png")
     img = cv2.imread(str(img_path))
     if img is None:

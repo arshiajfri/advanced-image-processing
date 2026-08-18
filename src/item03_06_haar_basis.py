@@ -1,11 +1,30 @@
-"""Item 3.6: 2D Haar wavelet basis functions for an N x N grid (N=8)."""
+"""Item 3.6: 2D Haar wavelet basis functions for an N x N grid (N=8).
+
+The Haar transform is the simplest orthonormal wavelet basis: each
+basis vector is a normalized, localized step function (a single
+sign change, or none), giving it -- unlike Fourier/DCT/DST, whose
+basis functions span the entire signal -- multi-resolution, spatially
+localized support. The N x N Haar matrix is built recursively: each
+recursion combines a coarser (N/2)-point Haar matrix (the
+"approximation" half) with a set of localized +-1/sqrt(2) detail
+vectors (the "difference" half) at the current scale.
+"""
 
 import numpy as np
 import matplotlib.pyplot as plt
 
 
 def haar_matrix(n):
-    """Generate an N x N (orthonormal) Haar wavelet matrix recursively (N must be a power of 2)."""
+    """Recursively construct an N x N orthonormal Haar wavelet matrix.
+
+    Args:
+        n: Matrix size, must be a power of 2.
+
+    Returns:
+        An N x N orthonormal array (H @ H.T == I): the top half holds
+        progressively coarser "averaging" rows, the bottom half holds
+        localized "differencing" rows at the current scale.
+    """
     if n == 2:
         return np.array([[1, 1], [1, -1]]) / np.sqrt(2)
 
@@ -19,12 +38,24 @@ def haar_matrix(n):
 
 
 def haar_basis_2d(n):
-    """Generate the N*N 2D Haar basis images for an N x N grid."""
+    """Generate the N^2 2D Haar basis images for an N x N grid.
+
+    Args:
+        n: Grid size N.
+
+    Returns:
+        A list of N^2 2D arrays: basis[i*N + j] = outer(H[i], H[j]).
+    """
     h = haar_matrix(n)
     return [np.outer(h[i], h[j]) for i in range(n) for j in range(n)]
 
 
 def plot_haar_basis_2d(n):
+    """Render the full N x N grid of Haar basis images as subplots.
+
+    Args:
+        n: Grid size N; produces an N x N array of subplots.
+    """
     basis_functions = haar_basis_2d(n)
 
     fig, axs = plt.subplots(n, n, figsize=(12, 12))

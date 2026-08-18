@@ -1,8 +1,15 @@
 """Item 11: ISODATA clustering, implemented from scratch.
 
-Iterative Self-Organizing Data Analysis: like K-Means, but clusters
-can also split (high internal variance) or merge (centers too close)
-between iterations, so the final cluster count is data-driven.
+Iterative Self-Organizing Data Analysis Technique: an extension of
+K-Means that removes the requirement to fix the number of clusters in
+advance. Each iteration still does the standard assign-then-update
+pass, but afterward: clusters whose internal variance is too high are
+split in two along their most spread-out dimension (they likely
+represent two distinct groups lumped together), and clusters whose
+centers have drifted too close together are merged into one
+(they likely represent the same group, over-split). This makes the
+final cluster count itself an outcome of the data rather than an
+input parameter.
 """
 
 import numpy as np
@@ -16,6 +23,29 @@ RNG_SEED = 42  # Fixed seed so initial cluster centers are reproducible.
 
 def isodata(data, rng, initial_k=3, max_iter=10, split_threshold=500.0,
             merge_threshold=10.0, min_cluster_size=50):
+    """Run ISODATA clustering: K-Means with adaptive cluster splitting and merging.
+
+    Args:
+        data: (num_points, num_features) array of data points (pixel
+            colors, in this project's usage).
+        rng: A seeded ``numpy.random.Generator``, for reproducible
+            initial center selection.
+        initial_k: Starting number of clusters (may grow via splits or
+            shrink via merges over the course of the run).
+        max_iter: Number of assign/update/split/merge iterations.
+        split_threshold: A cluster with internal variance above this
+            (and at least ``min_cluster_size`` members) is split into
+            two along its highest-variance dimension.
+        merge_threshold: Two cluster centers closer than this
+            (Euclidean distance) are merged into one.
+        min_cluster_size: Minimum member count for a cluster to be
+            eligible for splitting.
+
+    Returns:
+        A 2-tuple ``(final_assignments, centers)``: each point's final
+        cluster index, and the final (possibly not ``initial_k``-sized)
+        array of cluster centers.
+    """
     indices = rng.choice(len(data), initial_k, replace=False)
     centers = data[indices].astype(np.float32)
 
@@ -79,6 +109,7 @@ def isodata(data, rng, initial_k=3, max_iter=10, split_threshold=500.0,
 
 
 def main():
+    """Cluster the sample image's pixels via ISODATA and display the segmented result."""
     image = cv2.imread(str(data_path("Butterfly.png")))
     if image is None:
         print("Image not found.")
