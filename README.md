@@ -80,9 +80,12 @@ were fixed relative to the original scripts:
   model's GCP-fit RMSE calculation, making that number meaningless.
 - **Item 5**: `item05_02` built a correct manual probabilistic Hough
   transform but then called `cv2.HoughLinesP` instead of it -- now it
-  actually runs the manual implementation (downscaled first, since
-  the manual O(edges x angles) Python loop is impractically slow on
-  the SPOT image's full 6000x6000 resolution).
+  actually runs the manual implementation. The manual O(edges x angles)
+  Python loop is impractical at the SPOT image's native 6000x6000
+  resolution (>700M inner-loop iterations); `main()` downscales the
+  image by a `scale_factor` (default `0.1`) before running it -- at
+  `0.25` a full run exceeded 3 minutes, at `0.1` it takes ~30s. Pass a
+  larger `scale_factor` for more detail at the cost of runtime.
 - **Item 6**: the PC4-PC6 plot titles all incorrectly read "Principal
   Component 3" (copy-paste); now labeled correctly.
 - **Item 9**: converting an already-grayscale array with
@@ -96,6 +99,15 @@ were fixed relative to the original scripts:
 - All hardcoded, OS-specific, and simply-wrong file paths (mixes of
   `V1\Data\...`, `V2\Data\...`, `Projects/V2/Data/...`) were replaced
   with `common.paths.data_path()`.
+- **Item 2**: the brightness/contrast comparison grid mislabeled bands
+  2/3/4 as "Band 1/2/3" (an off-by-one against the actual file list);
+  now labeled correctly.
+
+Some scripts within an item import helpers from a sibling script in
+the same item (`item04_02` from `item04_01`; `item13_03`/`item13_04`
+from `item13_01`/`item13_02`) instead of duplicating them -- run them
+from within the repo (e.g. `python src/item04_02_....py`), not copied
+out in isolation.
 
 ## Known runtime characteristics
 
