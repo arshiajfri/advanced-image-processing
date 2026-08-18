@@ -4,6 +4,8 @@
 
 **Thirteen classical and modern image-processing algorithms implemented from first principles in Python/NumPy.**
 
+**Author:** Arshia Jafari
+
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-yellow.svg)
 ![NumPy](https://img.shields.io/badge/NumPy-vectorized-013243?logo=numpy&logoColor=white)
