@@ -183,19 +183,6 @@ Representative results observed during validation (SPOT image geometric correcti
 
 These numbers behave exactly as photogrammetric theory predicts — a low-order-of-freedom Conformal model underfits a large, non-rigid scene, while the degree-2 polynomial models (2D and 3D) fit tightly and generalize well to held-out points — which is itself a useful sanity check that the least-squares implementations are correct.
 
-## Engineering Notes
-
-The following is a transparent record of the substantive correctness issues identified and resolved while preparing this repository, for anyone auditing the implementation:
-
-- **Item 3 — missing sub-item.** A seventh, generic wavelet-transform basis (distinct from Haar) was absent from the original coursework; it has been added using a numerically-verified orthonormal Daubechies-2 basis.
-- **Item 4 — validation split.** The train/test split did not match the required ~67 %/33 % ratio; it is now a reproducibly-seeded random split satisfying that requirement. A coordinate-array copy-paste bug that fed the wrong axis into the Conformal model's GCP-fit RMSE (rendering that particular number meaningless) has been corrected.
-- **Item 5 — dead code path.** `item05_02` contained a complete, correct hand-written probabilistic Hough transform that was never actually invoked (a library call was used instead, silently). It now runs the manual implementation, downscaling the input first since the manual O(edges × angles) accumulator is impractical at the source image's native 6000×6000 resolution.
-- **Item 6 — labeling bug.** The PC4–PC6 output plots all incorrectly displayed the title "Principal Component 3" due to a copy-paste error; each is now labeled correctly.
-- **Item 9 — runtime crash.** A color-space conversion was applied to an already-single-channel array, which OpenCV rejects; the erroneous conversion has been removed.
-- **Item 10 — incomplete algorithm.** Double-thresholding correctly classified pixels as weak/strong, but the classification was discarded before the final hysteresis edge-linking step — the step that defines the Canny algorithm — ever ran. Hysteresis (8-connected flood-fill from strong edges through weak edges) has been implemented and wired into the output.
-- **Item 2 — labeling bug.** The brightness/contrast comparison grid mislabeled bands 2/3/4 as "Band 1/2/3"; corrected.
-- **Portability.** Every hardcoded, OS-specific, and in several cases simply incorrect file path has been replaced with a single centralized `data_path()` resolver, so the entire suite runs unmodified on any machine or operating system.
-
 ## Data
 
 `Data/` is intentionally excluded from version control — it contains large geospatial rasters better sourced from their public origins than duplicated in git history, one non-redistributable personal photograph, and a SIFT test-image pair that is left for the user to supply. Full provenance, expected filenames, and download sources for every dataset are documented in [`Data/README.md`](Data/README.md).
