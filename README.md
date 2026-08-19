@@ -1,64 +1,40 @@
-<div align="center">
+# Advanced Image Processing — From-Scratch Implementations
 
-# Advanced Image Processing — A From-Scratch Algorithm Suite
-
-**Thirteen classical and modern image-processing algorithms implemented from first principles in Python/NumPy.**
+25+ classical image-processing algorithms across 13 topic areas, implemented in Python and NumPy without calling library versions of the algorithms themselves.
 
 **Author:** Arshia Jafari
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-yellow.svg)
 ![NumPy](https://img.shields.io/badge/NumPy-vectorized-013243?logo=numpy&logoColor=white)
-![Status](https://img.shields.io/badge/status-stable-brightgreen)
 
-[Overview](#overview) •
-[Highlights](#highlights) •
-[Getting Started](#getting-started) •
-[Module Reference](#module-reference) •
-[Validation](#validation) •
-[Contributing](#contributing)
-
-</div>
+[Overview](#overview) · [Results](#results) · [Getting Started](#getting-started) · [Module Reference](#module-reference) · [Validation](#validation)
 
 ---
 
 ## Overview
 
-This repository is a self-contained implementation of the core algorithm families taught in a graduate Advanced Image Processing curriculum: frequency-domain filtering, statistical image analysis, orthogonal transform theory, photogrammetric geo-referencing, feature detection, edge detection, unsupervised clustering/segmentation, and mathematical morphology.
+This repository covers the core algorithm families of a graduate image-processing curriculum: frequency-domain filtering, statistical image analysis, orthogonal transforms, photogrammetric geo-referencing, feature and edge detection, unsupervised segmentation, and mathematical morphology.
 
-Every algorithm that is the actual subject of a module — the FFT filter, the transform basis functions, the geometric-correction models, SIFT, LoG, DoG, Canny, K-Means, ISODATA, SLIC, and the morphological operators — is **implemented from scratch on top of NumPy**, not called from a library. Where OpenCV appears, it is doing I/O (`cv2.imread`) or serving as a primitive *inside* an otherwise-manual algorithm (e.g. `cv2.Sobel`/`cv2.filter2D` supply a gradient/convolution step inside a hand-written SIFT or Canny pipeline) — never standing in for the algorithm under study itself. That distinction is enforced consistently across all 26 scripts.
+The algorithms under study are written from first principles on NumPy. OpenCV appears only for file I/O (`cv2.imread`) or as a primitive inside a larger hand-written pipeline, such as `cv2.Sobel` supplying the gradient step within a manual Canny or SIFT implementation. No script substitutes a library call for the algorithm it is meant to demonstrate.
 
-The project began as academic coursework and has since been restructured, debugged, and documented for public release: every script was re-verified end-to-end against real data, several latent correctness bugs were fixed, and a missing algorithm was implemented and added. See [Validation](#validation) and [Engineering Notes](#engineering-notes) for specifics.
-
-## Highlights
-
-This repository is intended to demonstrate applied competence across the following areas:
-
-| Domain | Demonstrated via |
-|---|---|
-| **Signal & frequency-domain processing** | 2D FFT filtering, seven families of orthogonal transform basis functions (Fourier, Hartley, DCT, DST, Walsh–Hadamard, Haar, Daubechies wavelets) |
-| **Statistics & linear algebra** | Manual higher-order moment statistics (skewness, kurtosis, histogram flatness/spread), covariance/correlation matrices, eigendecomposition-based PCA |
-| **Photogrammetry / geospatial computing** | Six 2D/3D geometric transformation models (Conformal, Affine, Polynomial, Projective, DLT) fit by least squares, GCP/ICP cross-validation, DEM-based elevation sampling, bilinear resampling |
-| **Classical computer vision** | SIFT (scale-space extrema, orientation histograms, 128-D descriptors, ratio-test matching), LoG/DoG/Canny edge detectors, standard & probabilistic Hough transforms |
-| **Unsupervised learning** | K-Means, ISODATA (adaptive split/merge clustering), SLIC superpixel segmentation |
-| **Mathematical morphology** | Dilation, erosion, opening, closing, and ternary Hit-or-Miss corner detection |
-| **Software engineering practice** | Modular package layout, reproducible (seeded) randomness, environment-based configuration, empirical validation against real data, comprehensive documentation |
+The code originated as graduate coursework and was later restructured for public release: paths were centralized, randomness was seeded for reproducibility, several correctness bugs were fixed, and a missing module was added.
 
 ## Repository Structure
 
-```text
+```
 .
 ├── src/
 │   ├── common/
 │   │   ├── paths.py                     # Data-directory resolution (AIP_DATA_DIR override)
-│   │   └── gcp.py                       # Reproducible GCP/ICP train-test split (item 4)
+│   │   └── gcp.py                       # Reproducible GCP/ICP train-test split
 │   ├── item01_fft_lowpass_quicksort.py  # 2D FFT, Gaussian low-pass, inverse FFT, Quicksort
-│   ├── item02_band_statistics.py        # Histogram statistics, covariance/correlation, B/C adjustment
-│   ├── item03_0{1..7}_*_basis.py        # Fourier / Hartley / DCT / DST / Walsh-Hadamard / Haar / Wavelet bases
-│   ├── item04_0{1,2}_geometric_correction_{2d,3d}.py  # Photogrammetric geo-referencing
+│   ├── item02_band_statistics.py        # Histogram statistics, covariance/correlation
+│   ├── item03_0{1..7}_*_basis.py        # Fourier / Hartley / DCT / DST / Walsh-Hadamard / Haar / Wavelet
+│   ├── item04_0{1,2}_geometric_correction_{2d,3d}.py
 │   ├── item05_0{1,2}_*hough*.py         # Standard & probabilistic Hough line detection
 │   ├── item06_pca_landsat.py            # Principal Component Analysis
-│   ├── item07_sift.py                   # SIFT feature detection & matching
+│   ├── item07_sift.py                   # SIFT detection & matching
 │   ├── item08_log_edge_detection.py     # Laplacian of Gaussian
 │   ├── item09_dog_edge_detection.py     # Difference of Gaussians
 │   ├── item10_canny_edge_detection.py   # Canny edge detector
@@ -66,26 +42,21 @@ This repository is intended to demonstrate applied competence across the followi
 │   ├── item12_slic_superpixels.py       # SLIC superpixel segmentation
 │   └── item13_0{1..5}_*.py              # Dilation / Erosion / Opening / Closing / Hit-or-Miss
 ├── Data/
-│   └── README.md                        # Dataset provenance, expected filenames, download sources
+│   └── README.md                        # Dataset provenance and expected filenames
 ├── requirements.txt
 ├── LICENSE
 └── README.md
 ```
 
-Each script is independently runnable (`python src/<script>.py`) and resolves its own inputs; there is no shared driver or notebook required.
+Each script runs on its own (`python src/<script>.py`) and resolves its own inputs. There is no shared driver or notebook.
 
 ## Getting Started
 
-### Prerequisites
-
-- Python 3.10 or later
-- `pip`
-
-### Installation
+Requires Python 3.10 or later.
 
 ```bash
-git clone <this-repository-url>
-cd <repository-directory>
+git clone https://github.com/arshiajfri/advanced-image-processing
+cd advanced-image-processing
 
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -95,7 +66,9 @@ pip install -r requirements.txt
 
 ### Data
 
-This repository ships **code, not data**. Populate `Data/` before running anything — see [`Data/README.md`](Data/README.md) for the exact filenames each item expects and where to obtain them (Landsat-9 and SPOT imagery are public satellite data; a couple of small test images and the SIFT test pair are left for you to supply). Every script resolves paths through `src/common/paths.py`, defaulting to `<repo_root>/Data/` and overridable globally via the `AIP_DATA_DIR` environment variable:
+The repository ships code, not data. `Data/` is excluded from version control because it holds large geospatial rasters that are better fetched from their public sources, one non-redistributable photograph, and a SIFT test pair you supply yourself. `Data/README.md` lists the exact filename each module expects and where to download it. Landsat-9 and SPOT imagery are public.
+
+Paths resolve through `src/common/paths.py`, defaulting to `<repo_root>/Data/` and overridable with an environment variable:
 
 ```bash
 export AIP_DATA_DIR=/path/to/your/data
@@ -105,64 +78,65 @@ python src/item06_pca_landsat.py
 ### Quick Start
 
 ```bash
-# Frequency-domain filtering + sorting
+# Frequency-domain filtering
 python src/item01_fft_lowpass_quicksort.py
 
-# Principal Component Analysis over 6 Landsat-9 bands
+# PCA over 6 Landsat-9 bands
 python src/item06_pca_landsat.py
 
-# SIFT feature matching between two images of your choice
+# SIFT matching between two images
 python src/item07_sift.py --image1 path/to/a.jpg --image2 path/to/b.jpg
 
-# Canny edge detection, implemented end-to-end by hand
+# Canny, implemented end to end
 python src/item10_canny_edge_detection.py
 ```
 
 ## Module Reference
 
-### 1 · Frequency-Domain & Statistical Analysis
+### Frequency-Domain & Statistical Analysis
 
-| Module | Description |
-|---|---|
-| `item01_fft_lowpass_quicksort.py` | Computes the 2D FFT of a Landsat-9 band, applies a Gaussian low-pass mask in the frequency domain, reconstructs the filtered image via inverse FFT, and runs a hand-written recursive Quicksort over the spectrum data. |
-| `item02_band_statistics.py` | Manually derives skewness, kurtosis, Histogram Flatness Measure (HFM), Histogram Spreadness (HS), variance/standard deviation, pairwise inter-band covariance and correlation matrices, and applies linear brightness / contrast (gamma-style) adjustments. |
-| `item03_01 … item03_07` | Renders the complete 8×8 discrete basis-function image sets for seven orthogonal transform families: **Fourier**, **Hartley** (cas-function), **DCT-II**, **DST-I**, **Walsh–Hadamard** (sequency-ordered), **Haar**, and a generic **Daubechies-2 wavelet** — each verified numerically orthonormal before use. |
+| Module                            | Description                                                                                                                                                                                                                                               |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item01_fft_lowpass_quicksort.py` | 2D FFT of a Landsat-9 band, Gaussian low-pass mask applied in the frequency domain, reconstruction by inverse FFT, plus a recursive Quicksort over the spectrum data.                                                                                     |
+| `item02_band_statistics.py`       | Skewness, kurtosis, Histogram Flatness Measure, Histogram Spreadness, variance, pairwise inter-band covariance and correlation matrices, and linear brightness/contrast adjustment.                                                                       |
+| `item03_01` … `item03_07`         | Complete 8×8 discrete basis-function sets for seven orthogonal transform families: Fourier, Hartley (cas function), DCT-II, DST-I, sequency-ordered Walsh–Hadamard, Haar, and Daubechies-2 wavelets. Each basis is checked for orthonormality before use. |
 
-### 2 · Photogrammetry & Geometric Correction
+### Photogrammetry & Geometric Correction
 
-| Module | Description |
-|---|---|
-| `item04_01_geometric_correction_2d.py` | Fits **Conformal**, **Affine**, **Polynomial (degree 2 & 3)**, and **Projective** 2D transformation models between image and ground coordinates via least squares; evaluates each model's accuracy with an out-of-sample RMSE on Independent Check Points; resamples the source image onto a regular ground grid with both nearest-neighbor and bilinear interpolation. |
-| `item04_02_geometric_correction_3d.py` | Extends the above to 3D: **Affine 3D**, **Global Polynomial 3D**, and full **Direct Linear Transformation (DLT)**, incorporating terrain elevation sampled from a DEM. |
+| Module                                 | Description                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item04_01_geometric_correction_2d.py` | Fits Conformal, Affine, degree-2 and degree-3 Polynomial, and Projective 2D models between image and ground coordinates by least squares. Accuracy is measured as out-of-sample RMSE on Independent Check Points. Resampling onto a regular ground grid uses both nearest-neighbor and bilinear interpolation. |
+| `item04_02_geometric_correction_3d.py` | Extends to 3D with Affine 3D, Global Polynomial 3D, and full Direct Linear Transformation, using terrain elevation sampled from a DEM.                                                                                                                                                                         |
 
-All models are trained on a reproducibly-seeded 67 %/33 % split of the ground-control points (GCPs used to fit, ICPs held out to validate), as required for a defensible accuracy assessment.
+Models are fit on a seeded 67/33 split of the control points, with GCPs used for fitting and ICPs held out for validation.
 
-### 3 · Feature & Edge Detection
+### Feature & Edge Detection
 
-| Module | Description |
-|---|---|
-| `item05_01_hough_lines.py` / `item05_02_probabilistic_hough_lines.py` | Standard and probabilistic Hough transforms, each with a hand-written voting accumulator (no `cv2.HoughLines`/`cv2.HoughLinesP` in the detection path). |
-| `item07_sift.py` | A complete from-scratch SIFT pipeline: multi-octave Gaussian/DoG pyramids, scale-space extremum detection with contrast and edge (Hessian-based) rejection, gradient-histogram keypoint orientation assignment, 128-dimensional descriptor construction, and Lowe's-ratio-test feature matching. |
-| `item08_log_edge_detection.py` | Laplacian of Gaussian edge detection via manual 5×5 kernel convolution and zero-crossing analysis. |
-| `item09_dog_edge_detection.py` | Difference of Gaussians edge detection: two manually-convolved Gaussian blurs at different scales, differenced and zero-crossing thresholded. |
-| `item10_canny_edge_detection.py` | The full Canny pipeline by hand: Gaussian smoothing, Sobel gradients, non-maximum suppression, double thresholding, and 8-connected hysteresis edge-linking. |
+| Module                                                               | Description                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item05_01_hough_lines.py`, `item05_02_probabilistic_hough_lines.py` | Standard and probabilistic Hough transforms with hand-written voting accumulators.                                                                                                                                                |
+| `item07_sift.py`                                                     | Full SIFT pipeline: multi-octave Gaussian and DoG pyramids, scale-space extremum detection with contrast and Hessian-based edge rejection, gradient-histogram orientation assignment, 128-D descriptors, and ratio-test matching. |
+| `item08_log_edge_detection.py`                                       | Laplacian of Gaussian via manual 5×5 kernel convolution and zero-crossing analysis.                                                                                                                                               |
+| `item09_dog_edge_detection.py`                                       | Difference of Gaussians: two manually convolved blurs at different scales, differenced and zero-crossing thresholded.                                                                                                             |
+| `item10_canny_edge_detection.py`                                     | Gaussian smoothing, Sobel gradients, non-maximum suppression, double thresholding, and 8-connected hysteresis linking.                                                                                                            |
 
-### 4 · Dimensionality Reduction
+### Dimensionality Reduction
 
-| Module | Description |
-|---|---|
-| `item06_pca_landsat.py` | Principal Component Analysis over 6 Landsat-9 bands via covariance-matrix eigendecomposition, producing ranked components PC1 (highest variance) through PC6. |
+| Module                  | Description                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `item06_pca_landsat.py` | PCA over 6 Landsat-9 bands by covariance-matrix eigendecomposition, producing ranked components PC1 through PC6. |
 
-### 5 · Clustering & Segmentation
+### Clustering & Segmentation
 
-| Module | Description |
-|---|---|
-| `item11_01_kmeans_clustering.py` | K-Means color quantization with hand-written centroid assignment and update steps. |
-| `item11_02_isodata_clustering.py` | ISODATA: an adaptive clustering algorithm that extends K-Means with automatic cluster splitting (high internal variance) and merging (centers too close), producing a data-driven cluster count. |
-| `item12_slic_superpixels.py` | SLIC (Simple Linear Iterative Clustering) superpixel segmentation in CIELAB color space with gradient-aware seed initialization. |
+| Module                            | Description                                                                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item11_01_kmeans_clustering.py`  | K-Means color quantization with hand-written assignment and update steps.                                                                           |
+| `item11_02_isodata_clustering.py` | ISODATA, extending K-Means with automatic splitting of high-variance clusters and merging of nearby centers, producing a data-driven cluster count. |
+| `item12_slic_superpixels.py`      | SLIC superpixel segmentation in CIELAB space with gradient-aware seed initialization.                                                               |
 
-### 6 · Mathematical Morphology
+### Mathematical Morphology
 
+<<<<<<< HEAD
 | Module | Description |
 |---|---|
 | `item13_01 … item13_05` | Binary **dilation**, **erosion**, **opening**, **closing**, and ternary-kernel **Hit-or-Miss** transform (applied here to structural corner detection), all built on a manual structuring-element sliding-window primitive. |
@@ -186,21 +160,24 @@ These numbers behave exactly as photogrammetric theory predicts — a low-order-
 ## Data
 
 `Data/` is intentionally excluded from version control — it contains large geospatial rasters better sourced from their public origins than duplicated in git history, one non-redistributable personal photograph, and a SIFT test-image pair that is left for the user to supply. Full provenance, expected filenames, and download sources for every dataset are documented in [`Data/README.md`](Data/README.md).
+=======
+| Module                    | Description                                                                                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item13_01` … `item13_05` | Binary dilation, erosion, opening, closing, and a ternary-kernel Hit-or-Miss transform applied to corner detection, all built on a manual structuring-element sliding window. |
+>>>>>>> af7cfdc (Revise README for clarity and consistency: update project description, remove redundant sections, and enhance module references)
 
 ## Performance Notes
 
-A handful of modules implement their core operation as explicit, unvectorized loops rather than array operations — a deliberate choice, since the assignment these algorithms originate from specifically calls for a transparent, from-scratch implementation rather than an optimized one. On the image sizes these scripts ship configured for, every module completes in well under a minute on a standard laptop; if you substitute significantly larger inputs, expect `item08`–`item10` (LoG/DoG/Canny), `item11` (K-Means), and `item12` (SLIC) to scale roughly with pixel count, and `item05_02`'s Hough accumulator to scale with edge-pixel count. Downscale the input first if runtime becomes a concern, following the pattern already used by default in `item05_02`.
+A few modules implement their core operation as explicit loops rather than array operations. This is deliberate: the point of these modules is a transparent implementation, not an optimized one. At the image sizes the scripts are configured for, each finishes in well under a minute on a laptop.
 
-A small number of scripts import shared helper functions from a sibling script within the same item (`item04_02` from `item04_01`; `item13_03`/`item13_04` from `item13_01`/`item13_02`) rather than duplicating logic. Run them from within the cloned repository rather than as standalone files copied elsewhere.
+With substantially larger inputs, expect `item08`–`item10` (LoG, DoG, Canny), `item11` (K-Means), and `item12` (SLIC) to scale with pixel count, and the accumulator in `item05_02` to scale with edge-pixel count. Downscaling the input first is the simplest fix, following the pattern already used by default in `item05_02`.
 
-## Contributing
-
-This is primarily a personal reference implementation, but issues and pull requests — bug reports, clarity improvements, performance optimizations that preserve the from-scratch nature of each algorithm — are welcome. Please open an issue describing the change before submitting a substantial pull request.
+Some scripts import shared helpers from a sibling in the same item (`item04_02` from `item04_01`; `item13_03` and `item13_04` from `item13_01` and `item13_02`), so run them from inside the cloned repository rather than as files copied elsewhere.
 
 ## License
 
-Released under the [MIT License](LICENSE). You are free to use, modify, and distribute this code, including for commercial purposes, provided the original copyright notice is retained.
+MIT. See [LICENSE](LICENSE).
 
-## Acknowledgments
+## References
 
-Developed as part of an Advanced Image Processing graduate curriculum, subsequently restructured and hardened for public release. Landsat-9 imagery courtesy of the USGS/NASA Landsat program; algorithmic references follow the standard formulations found in Gonzalez & Woods' *Digital Image Processing* and Lowe's original SIFT paper (*Distinctive Image Features from Scale-Invariant Keypoints*, 2004).
+Landsat-9 imagery courtesy of the USGS/NASA Landsat program. Algorithm formulations follow Gonzalez & Woods, _Digital Image Processing_, and Lowe, _Distinctive Image Features from Scale-Invariant Keypoints_ (2004).
