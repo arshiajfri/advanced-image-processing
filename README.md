@@ -20,6 +20,22 @@ The algorithms under study are written from first principles on NumPy. OpenCV ap
 
 The code originated as graduate coursework and was later restructured for public release: paths were centralized, randomness was seeded for reproducibility, several correctness bugs were fixed, and a missing module was added.
 
+## Results
+
+<!--
+TODO: add output images before publishing. Suggested set:
+docs/images/sift_matches.png     — SIFT keypoint matches between the test pair
+docs/images/canny.png            — input vs. Canny edge map
+docs/images/slic.png             — SLIC superpixel boundaries
+docs/images/dct_basis.png        — the 8x8 DCT-II basis function grid
+docs/images/pca.png              — PC1-PC3 false-color composite from Landsat-9
+
+Then replace this comment with:
+| SIFT matching | Canny edges |
+|---|---|
+| ![SIFT](docs/images/sift_matches.png) | ![Canny](docs/images/canny.png) |
+-->
+
 ## Repository Structure
 
 ```
@@ -136,35 +152,9 @@ Models are fit on a seeded 67/33 split of the control points, with GCPs used for
 
 ### Mathematical Morphology
 
-<<<<<<< HEAD
-| Module | Description |
-|---|---|
-| `item13_01 … item13_05` | Binary **dilation**, **erosion**, **opening**, **closing**, and ternary-kernel **Hit-or-Miss** transform (applied here to structural corner detection), all built on a manual structuring-element sliding-window primitive. |
-
-## Validation
-
-Every script in this repository was executed end-to-end against real satellite, DEM, and photographic data as part of development — this is not a static, unverified refactor. 25 of 26 scripts run to completion without error; the sole exception, `item07_sift.py`, correctly and deliberately raises a descriptive `FileNotFoundError` when its required test-image pair is absent (by design — see [Data](#data)), rather than failing silently or crashing uninformatively.
-
-Representative results observed during validation (SPOT image geometric correction, item04):
-
-| Model | GCP RMSE (fit) | ICP RMSE (independent check) |
-|---|---|---|
-| Conformal | 2316.71 | 2181.95 |
-| Affine | 16.59 | 17.66 |
-| **Polynomial (deg. 2)** | **1.22** | **1.45** |
-| Projective | 31.66 | 33.55 |
-| Global Polynomial 3D | 0.84 | 0.92 |
-
-These numbers behave exactly as photogrammetric theory predicts — a low-order-of-freedom Conformal model underfits a large, non-rigid scene, while the degree-2 polynomial models (2D and 3D) fit tightly and generalize well to held-out points — which is itself a useful sanity check that the least-squares implementations are correct.
-
-## Data
-
-`Data/` is intentionally excluded from version control — it contains large geospatial rasters better sourced from their public origins than duplicated in git history, one non-redistributable personal photograph, and a SIFT test-image pair that is left for the user to supply. Full provenance, expected filenames, and download sources for every dataset are documented in [`Data/README.md`](Data/README.md).
-=======
 | Module                    | Description                                                                                                                                                                   |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `item13_01` … `item13_05` | Binary dilation, erosion, opening, closing, and a ternary-kernel Hit-or-Miss transform applied to corner detection, all built on a manual structuring-element sliding window. |
->>>>>>> af7cfdc (Revise README for clarity and consistency: update project description, remove redundant sections, and enhance module references)
 
 ## Performance Notes
 
