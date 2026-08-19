@@ -10,7 +10,7 @@
 ![License](https://img.shields.io/badge/license-MIT-yellow.svg)
 ![NumPy](https://img.shields.io/badge/NumPy-vectorized-013243?logo=numpy&logoColor=white)
 
-[Overview](#overview) · [Results](#results) · [Getting Started](#getting-started) · [Module Reference](#module-reference) · [Validation](#validation)
+[Overview](#overview) · [Results](#results) · [Getting Started](#getting-started) · [Module Reference](#module-reference)
 
 </div>
 
