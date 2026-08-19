@@ -1,3 +1,5 @@
+<div align="center">
+
 # Advanced Image Processing — From-Scratch Implementations
 
 25+ classical image-processing algorithms across 13 topic areas, implemented in Python and NumPy without calling library versions of the algorithms themselves.
@@ -9,6 +11,8 @@
 ![NumPy](https://img.shields.io/badge/NumPy-vectorized-013243?logo=numpy&logoColor=white)
 
 [Overview](#overview) · [Results](#results) · [Getting Started](#getting-started) · [Module Reference](#module-reference) · [Validation](#validation)
+
+</div>
 
 ---
 
